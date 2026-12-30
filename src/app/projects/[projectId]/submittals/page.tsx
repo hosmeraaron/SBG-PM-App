@@ -16,6 +16,7 @@ export default async function SubmittalsPage({ params }: { params: Promise<{ pro
   return (
     <div className="stack">
       <div>
+        <p className="kicker">Review</p>
         <h1>Submittals</h1>
         <p className="lede">Track review documents by number, revision, and spec section.</p>
       </div>

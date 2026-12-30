@@ -16,6 +16,7 @@ export default async function ContractsPage({ params }: { params: Promise<{ proj
   return (
     <div className="stack">
       <div>
+        <p className="kicker">Agreements</p>
         <h1>Contracts</h1>
         <p className="lede">Prime contracts and subcontracts, each with a schedule of values.</p>
       </div>

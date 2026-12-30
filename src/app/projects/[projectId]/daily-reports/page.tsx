@@ -15,6 +15,7 @@ export default async function DailyReportsPage({ params }: { params: Promise<{ p
   return (
     <div className="stack">
       <div>
+        <p className="kicker">Field</p>
         <h1>Daily reports</h1>
         <p className="lede">One report per date. Opening a date that already has a report takes you to that report.</p>
       </div>

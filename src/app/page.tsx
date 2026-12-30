@@ -14,12 +14,23 @@ export default async function ProjectsPage() {
   return (
     <main className="page stack">
       <div>
+        <p className="kicker">Jobs</p>
         <h1>Projects</h1>
         <p className="lede">Open a job to see daily reports, RFIs, submittals, contracts, budget, and change orders.</p>
       </div>
       <p className="banner">Sample jobs are loaded so the screens can be reviewed. Replace them with real projects when you are ready.</p>
       <section className="card">
-        <table>
+        <div className="project-cards">
+          {projects.map((project) => (
+            <Link key={project.id} className="project-card" href={`/projects/${project.id}`}>
+              <strong>{project.name}</strong>
+              <span>
+                {project.number} · {project.status} · {project.location || "No location"}
+              </span>
+            </Link>
+          ))}
+        </div>
+        <table className="project-table">
           <thead>
             <tr>
               <th>Project</th>

@@ -16,6 +16,7 @@ export default async function RfisPage({ params }: { params: Promise<{ projectId
   return (
     <div className="stack">
       <div>
+        <p className="kicker">Requests</p>
         <h1>RFIs</h1>
         <p className="lede">Questions, answers, and comments for the job.</p>
       </div>

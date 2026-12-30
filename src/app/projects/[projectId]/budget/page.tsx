@@ -26,6 +26,7 @@ export default async function BudgetPage({ params }: { params: Promise<{ project
   return (
     <div className="stack">
       <div>
+        <p className="kicker">Estimate</p>
         <h1>Budget</h1>
         <p className="lede">
           Budget codes join prime and subcontract schedule lines. Commitments are subcontract schedule values plus

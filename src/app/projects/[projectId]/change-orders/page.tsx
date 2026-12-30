@@ -34,6 +34,7 @@ export default async function ChangeOrdersPage({
   return (
     <div className="stack">
       <div>
+        <p className="kicker">Changes</p>
         <h1>Change orders</h1>
         <p className="lede">Potential changes, requests, and the subcontract or prime change that follows. Each can post to a budget code.</p>
       </div>

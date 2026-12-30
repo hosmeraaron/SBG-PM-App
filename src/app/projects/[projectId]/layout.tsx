@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import { ProjectNav } from "@/components/project-nav";
 
+// Project pages read the signed-in viewer and the database on each request.
+export const instant = false;
+
 export default function ProjectLayout({
   children,
   params,

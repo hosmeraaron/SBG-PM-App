@@ -18,6 +18,7 @@ export default async function ProjectHome({ params }: { params: Promise<{ projec
   return (
     <div className="stack">
       <div>
+        <p className="kicker">Project</p>
         <h1>{project.name}</h1>
         <p className="lede">
           {project.number} · {project.location || "No location"} · <Badge>{project.status}</Badge>
