@@ -1,17 +1,16 @@
 import { notFound } from "next/navigation";
-import { SignedOut } from "@/components/signed-out";
+import { ViewOnlyNote } from "@/components/view-only";
 import { addRfiComment, saveRfi } from "@/lib/actions";
 import { getRfi } from "@/lib/data";
 import { RFI_STATUSES } from "@/lib/status";
-import { currentViewer } from "@/lib/viewer";
+import { editorState } from "@/lib/viewer";
 
 export default async function RfiPage({
   params,
 }: {
   params: Promise<{ projectId: string; rfiId: string }>;
 }) {
-  const viewer = await currentViewer();
-  if (!viewer) return <SignedOut />;
+  const { canEdit } = await editorState();
   const { projectId, rfiId } = await params;
   const data = await getRfi(projectId, rfiId);
   if (!data) notFound();
@@ -23,7 +22,9 @@ export default async function RfiPage({
         <h1>{rfi.number}</h1>
         <p className="lede">{rfi.subject}</p>
       </div>
+      {canEdit ? null : <ViewOnlyNote />}
       <form action={saveRfi} className="card fields">
+        <fieldset className="edit-fields" disabled={!canEdit}>
         <input type="hidden" name="projectId" value={projectId} />
         <input type="hidden" name="rfiId" value={rfiId} />
         <label className="wide">
@@ -54,9 +55,12 @@ export default async function RfiPage({
           Answer
           <textarea name="answer" defaultValue={rfi.answer} />
         </label>
+        {canEdit ? (
         <div className="row-actions">
           <button type="submit">Save RFI</button>
         </div>
+        ) : null}
+        </fieldset>
       </form>
       <section className="card">
         <h2>Comments</h2>
@@ -68,6 +72,7 @@ export default async function RfiPage({
             </li>
           ))}
         </ul>
+        {canEdit ? (
         <form action={addRfiComment} className="fields">
           <input type="hidden" name="projectId" value={projectId} />
           <input type="hidden" name="rfiId" value={rfiId} />
@@ -79,6 +84,7 @@ export default async function RfiPage({
             <button type="submit">Add comment</button>
           </div>
         </form>
+        ) : null}
       </section>
     </div>
   );

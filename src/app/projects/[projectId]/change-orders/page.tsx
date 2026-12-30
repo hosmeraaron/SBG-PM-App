@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Badge } from "@/components/badge";
-import { SignedOut } from "@/components/signed-out";
+import { ViewOnlyNote } from "@/components/view-only";
 import { createChangeOrder } from "@/lib/actions";
 import { listBudgetCodes, listChangeOrders, listContracts } from "@/lib/data";
 import { formatDate, money } from "@/lib/format";
 import { CHANGE_KINDS, CHANGE_STATUSES, changeMeta, isChangeKind } from "@/lib/status";
-import { currentViewer } from "@/lib/viewer";
+import { editorState } from "@/lib/viewer";
 
 export default async function ChangeOrdersPage({
   params,
@@ -14,8 +14,7 @@ export default async function ChangeOrdersPage({
   params: Promise<{ projectId: string }>;
   searchParams: Promise<{ kind?: string }>;
 }) {
-  const viewer = await currentViewer();
-  if (!viewer) return <SignedOut />;
+  const { canEdit } = await editorState();
   const { projectId } = await params;
   const query = await searchParams;
   const kind = query.kind && isChangeKind(query.kind) ? query.kind : "pco";
@@ -79,6 +78,7 @@ export default async function ChangeOrdersPage({
           </tbody>
         </table>
       </section>
+      {canEdit ? (
       <section className="card">
         <h2>New {meta.short.toLowerCase()}</h2>
         <form action={createChangeOrder} className="fields">
@@ -146,6 +146,9 @@ export default async function ChangeOrdersPage({
           </div>
         </form>
       </section>
+      ) : (
+        <ViewOnlyNote />
+      )}
     </div>
   );
 }

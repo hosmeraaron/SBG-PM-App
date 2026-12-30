@@ -1,19 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SignedOut } from "@/components/signed-out";
+import { ViewOnlyNote } from "@/components/view-only";
 import { addSovLine, saveContract, saveSovLine, setPrimeLinks } from "@/lib/actions";
 import { getContract, listBudgetCodes, listProjectSov } from "@/lib/data";
 import { moneyExact } from "@/lib/format";
 import { CONTRACT_STATUSES } from "@/lib/status";
-import { currentViewer } from "@/lib/viewer";
+import { editorState } from "@/lib/viewer";
 
 export default async function ContractPage({
   params,
 }: {
   params: Promise<{ projectId: string; contractId: string }>;
 }) {
-  const viewer = await currentViewer();
-  if (!viewer) return <SignedOut />;
+  const { canEdit } = await editorState();
   const { projectId, contractId } = await params;
   const [data, codes, allLines] = await Promise.all([
     getContract(projectId, contractId),
@@ -34,7 +33,9 @@ export default async function ContractPage({
         </h1>
         <p className="lede">{contract.company}</p>
       </div>
+      {canEdit ? null : <ViewOnlyNote />}
       <form action={saveContract} className="card fields">
+        <fieldset className="edit-fields" disabled={!canEdit}>
         <input type="hidden" name="projectId" value={projectId} />
         <input type="hidden" name="contractId" value={contractId} />
         <label>
@@ -53,9 +54,12 @@ export default async function ContractPage({
           Description
           <input name="description" defaultValue={contract.description} />
         </label>
+        {canEdit ? (
         <div className="row-actions">
           <button type="submit">Save contract</button>
         </div>
+        ) : null}
+        </fieldset>
       </form>
 
       <section className="card">
@@ -76,6 +80,7 @@ export default async function ContractPage({
           return (
             <div key={line.id} style={{ marginTop: 16 }}>
               <form action={saveSovLine} className="fields">
+                <fieldset className="edit-fields" disabled={!canEdit}>
                 <input type="hidden" name="projectId" value={projectId} />
                 <input type="hidden" name="contractId" value={contractId} />
                 <input type="hidden" name="lineId" value={line.id} />
@@ -114,11 +119,14 @@ export default async function ContractPage({
                     ))}
                   </select>
                 </label>
+                {canEdit ? (
                 <div className="row-actions">
                   <button type="submit">Save line</button>
                 </div>
+                ) : null}
+                </fieldset>
               </form>
-              {isPrime ? (
+              {isPrime && canEdit ? (
                 <form action={setPrimeLinks} style={{ marginTop: 8 }}>
                   <input type="hidden" name="projectId" value={projectId} />
                   <input type="hidden" name="contractId" value={contractId} />
@@ -156,6 +164,7 @@ export default async function ContractPage({
         })}
       </section>
 
+      {canEdit ? (
       <section className="card">
         <h2>Add schedule line</h2>
         <form action={addSovLine} className="fields">
@@ -201,6 +210,7 @@ export default async function ContractPage({
           </div>
         </form>
       </section>
+      ) : null}
       <p>
         <Link href={`/projects/${projectId}/contracts`}>Back to contracts</Link>
       </p>

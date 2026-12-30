@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { Badge } from "@/components/badge";
-import { SignedOut } from "@/components/signed-out";
+import { ViewOnlyNote } from "@/components/view-only";
 import { createDailyReport } from "@/lib/actions";
 import { listDailyReports } from "@/lib/data";
 import { formatDate } from "@/lib/format";
-import { currentViewer } from "@/lib/viewer";
+import { editorState } from "@/lib/viewer";
 
 export default async function DailyReportsPage({ params }: { params: Promise<{ projectId: string }> }) {
-  const viewer = await currentViewer();
-  if (!viewer) return <SignedOut />;
+  const { canEdit } = await editorState();
   const { projectId } = await params;
   const reports = await listDailyReports(projectId);
 
@@ -49,6 +48,7 @@ export default async function DailyReportsPage({ params }: { params: Promise<{ p
           </tbody>
         </table>
       </section>
+      {canEdit ? (
       <section className="card">
         <h2>New daily report</h2>
         <form action={createDailyReport} className="row-actions">
@@ -60,6 +60,9 @@ export default async function DailyReportsPage({ params }: { params: Promise<{ p
           <button type="submit">Create or open</button>
         </form>
       </section>
+      ) : (
+        <ViewOnlyNote />
+      )}
     </div>
   );
 }

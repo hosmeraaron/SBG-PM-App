@@ -1,13 +1,12 @@
-import { SignedOut } from "@/components/signed-out";
+import { ViewOnlyNote } from "@/components/view-only";
 import { createBudgetCode, saveBudgetCode } from "@/lib/actions";
 import { budgetSummary, listChangeOrders, listProjectSov } from "@/lib/data";
 import { money } from "@/lib/format";
 import { CHANGE_KINDS } from "@/lib/status";
-import { currentViewer } from "@/lib/viewer";
+import { editorState } from "@/lib/viewer";
 
 export default async function BudgetPage({ params }: { params: Promise<{ projectId: string }> }) {
-  const viewer = await currentViewer();
-  if (!viewer) return <SignedOut />;
+  const { canEdit } = await editorState();
   const { projectId } = await params;
   const [rows, sov, changes] = await Promise.all([
     budgetSummary(projectId),
@@ -74,6 +73,8 @@ export default async function BudgetPage({ params }: { params: Promise<{ project
           </tbody>
         </table>
       </section>
+      {canEdit ? (
+      <>
       <section className="card">
         <h2>Update a budget code</h2>
         <div className="stack">
@@ -119,6 +120,10 @@ export default async function BudgetPage({ params }: { params: Promise<{ project
           </div>
         </form>
       </section>
+      </>
+      ) : (
+        <ViewOnlyNote />
+      )}
       <section className="card">
         <h2>Schedule lines on these codes</h2>
         <table>

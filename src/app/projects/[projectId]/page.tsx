@@ -1,14 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/badge";
-import { SignedOut } from "@/components/signed-out";
 import { getProject, projectCounts } from "@/lib/data";
 import { money } from "@/lib/format";
-import { currentViewer } from "@/lib/viewer";
 
 export default async function ProjectHome({ params }: { params: Promise<{ projectId: string }> }) {
-  const viewer = await currentViewer();
-  if (!viewer) return <SignedOut />;
   const { projectId } = await params;
   const project = await getProject(projectId);
   if (!project) notFound();

@@ -1,15 +1,14 @@
 import Link from "next/link";
 import { Badge } from "@/components/badge";
-import { SignedOut } from "@/components/signed-out";
+import { ViewOnlyNote } from "@/components/view-only";
 import { createRfi } from "@/lib/actions";
 import { listRfis } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { RFI_STATUSES } from "@/lib/status";
-import { currentViewer } from "@/lib/viewer";
+import { editorState } from "@/lib/viewer";
 
 export default async function RfisPage({ params }: { params: Promise<{ projectId: string }> }) {
-  const viewer = await currentViewer();
-  if (!viewer) return <SignedOut />;
+  const { canEdit } = await editorState();
   const { projectId } = await params;
   const rfis = await listRfis(projectId);
 
@@ -48,6 +47,7 @@ export default async function RfisPage({ params }: { params: Promise<{ projectId
           </tbody>
         </table>
       </section>
+      {canEdit ? (
       <section className="card">
         <h2>New RFI</h2>
         <form action={createRfi} className="fields">
@@ -81,6 +81,9 @@ export default async function RfisPage({ params }: { params: Promise<{ projectId
           </div>
         </form>
       </section>
+      ) : (
+        <ViewOnlyNote />
+      )}
     </div>
   );
 }

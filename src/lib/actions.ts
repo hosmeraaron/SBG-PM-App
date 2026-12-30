@@ -4,10 +4,25 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { sql } from "./db";
-import { findDailyReportByDate, nextNumber } from "./data";
+import { findDailyReportByDate, getProject, nextNumber } from "./data";
 import { num, text } from "./format";
 import { isChangeKind } from "./status";
-import { requireViewer, viewerLabel } from "./viewer";
+import { requireEditor, viewerLabel } from "./viewer";
+
+async function requireProject(projectId: string) {
+  if (!projectId || !(await getProject(projectId))) throw new Error("Project not found.");
+}
+
+async function requireOwned(
+  projectId: string,
+  query: string,
+  params: unknown[],
+  message: string,
+) {
+  await requireProject(projectId);
+  const rows = await sql<{ id: string }>(query, params);
+  if (!rows[0]) throw new Error(message);
+}
 
 function id() {
   return randomUUID();
@@ -24,7 +39,7 @@ function projectPath(projectId: string, suffix = "") {
 }
 
 export async function createProject(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const name = text(form, "name");
   const number = text(form, "number");
   if (!name || !number) throw new Error("Project name and number are required.");
@@ -38,10 +53,11 @@ export async function createProject(form: FormData) {
 }
 
 export async function createDailyReport(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const reportDate = text(form, "reportDate");
   if (!projectId || !reportDate) throw new Error("A report date is required.");
+  await requireProject(projectId);
   const existing = await findDailyReportByDate(projectId, reportDate);
   if (existing) redirect(projectPath(projectId, `/daily-reports/${existing}`));
   const reportId = id();
@@ -55,9 +71,15 @@ export async function createDailyReport(form: FormData) {
 }
 
 export async function saveDailyReport(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const reportId = text(form, "reportId");
+  await requireOwned(
+    projectId,
+    "select id from daily_reports where id = $1 and project_id = $2",
+    [reportId, projectId],
+    "Daily report not found.",
+  );
   await sql(
     `update daily_reports set
       status = $1, weather = $2, temp_high = $3, temp_low = $4,
@@ -81,11 +103,17 @@ export async function saveDailyReport(form: FormData) {
 }
 
 export async function addLabor(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const reportId = text(form, "reportId");
   const company = text(form, "company");
   if (!company) throw new Error("Company is required.");
+  await requireOwned(
+    projectId,
+    "select id from daily_reports where id = $1 and project_id = $2",
+    [reportId, projectId],
+    "Daily report not found.",
+  );
   await sql(
     "insert into daily_report_labor (id, report_id, company, trade, workers, hours) values ($1, $2, $3, $4, $5, $6)",
     [id(), reportId, company, text(form, "trade"), Math.round(num(form, "workers")), num(form, "hours")],
@@ -95,11 +123,17 @@ export async function addLabor(form: FormData) {
 }
 
 export async function addEquipment(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const reportId = text(form, "reportId");
   const name = text(form, "name");
   if (!name) throw new Error("Equipment name is required.");
+  await requireOwned(
+    projectId,
+    "select id from daily_reports where id = $1 and project_id = $2",
+    [reportId, projectId],
+    "Daily report not found.",
+  );
   await sql(
     "insert into daily_report_equipment (id, report_id, name, quantity, hours) values ($1, $2, $3, $4, $5)",
     [id(), reportId, name, num(form, "quantity") || 1, num(form, "hours")],
@@ -109,10 +143,11 @@ export async function addEquipment(form: FormData) {
 }
 
 export async function createRfi(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const subject = text(form, "subject");
   if (!subject) throw new Error("Subject is required.");
+  await requireProject(projectId);
   const rfiId = id();
   const number = text(form, "number") || (await nextNumber(projectId, "rfis", "RFI"));
   await sql(
@@ -134,9 +169,15 @@ export async function createRfi(form: FormData) {
 }
 
 export async function saveRfi(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const rfiId = text(form, "rfiId");
+  await requireOwned(
+    projectId,
+    "select id from rfis where id = $1 and project_id = $2",
+    [rfiId, projectId],
+    "RFI not found.",
+  );
   await sql(
     `update rfis set subject = $1, status = $2, assignee = $3, due_date = $4, question = $5, answer = $6
      where id = $7 and project_id = $8`,
@@ -156,11 +197,17 @@ export async function saveRfi(form: FormData) {
 }
 
 export async function addRfiComment(form: FormData) {
-  const viewer = await requireViewer();
+  const viewer = await requireEditor();
   const projectId = text(form, "projectId");
   const rfiId = text(form, "rfiId");
   const body = text(form, "body");
   if (!body) throw new Error("Comment is required.");
+  await requireOwned(
+    projectId,
+    "select id from rfis where id = $1 and project_id = $2",
+    [rfiId, projectId],
+    "RFI not found.",
+  );
   await sql("insert into rfi_comments (id, rfi_id, author, body) values ($1, $2, $3, $4)", [
     id(),
     rfiId,
@@ -172,10 +219,11 @@ export async function addRfiComment(form: FormData) {
 }
 
 export async function createSubmittal(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const subject = text(form, "subject");
   if (!subject) throw new Error("Subject is required.");
+  await requireProject(projectId);
   const submittalId = id();
   const number = text(form, "number") || (await nextNumber(projectId, "submittals", "SUB"));
   await sql(
@@ -197,9 +245,15 @@ export async function createSubmittal(form: FormData) {
 }
 
 export async function saveSubmittal(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const submittalId = text(form, "submittalId");
+  await requireOwned(
+    projectId,
+    "select id from submittals where id = $1 and project_id = $2",
+    [submittalId, projectId],
+    "Submittal not found.",
+  );
   await sql(
     `update submittals set revision = $1, spec_section = $2, subject = $3, status = $4, due_date = $5
      where id = $6 and project_id = $7`,
@@ -218,11 +272,17 @@ export async function saveSubmittal(form: FormData) {
 }
 
 export async function addSubmittalDocument(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const submittalId = text(form, "submittalId");
   const title = text(form, "title");
   if (!title) throw new Error("Document title is required.");
+  await requireOwned(
+    projectId,
+    "select id from submittals where id = $1 and project_id = $2",
+    [submittalId, projectId],
+    "Submittal not found.",
+  );
   await sql("insert into submittal_documents (id, submittal_id, title, notes) values ($1, $2, $3, $4)", [
     id(),
     submittalId,
@@ -234,11 +294,12 @@ export async function addSubmittalDocument(form: FormData) {
 }
 
 export async function createBudgetCode(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const code = text(form, "code");
   const description = text(form, "description");
   if (!code || !description) throw new Error("Budget code and description are required.");
+  await requireProject(projectId);
   await sql(
     "insert into budget_codes (id, project_id, code, description, original_budget) values ($1, $2, $3, $4, $5)",
     [id(), projectId, code, description, num(form, "originalBudget")],
@@ -248,8 +309,14 @@ export async function createBudgetCode(form: FormData) {
 }
 
 export async function saveBudgetCode(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
+  await requireOwned(
+    projectId,
+    "select id from budget_codes where id = $1 and project_id = $2",
+    [text(form, "budgetCodeId"), projectId],
+    "Budget code not found.",
+  );
   await sql(
     "update budget_codes set description = $1, original_budget = $2 where id = $3 and project_id = $4",
     [text(form, "description"), num(form, "originalBudget"), text(form, "budgetCodeId"), projectId],
@@ -259,7 +326,7 @@ export async function saveBudgetCode(form: FormData) {
 }
 
 export async function createContract(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const number = text(form, "number");
   const company = text(form, "company");
@@ -268,6 +335,7 @@ export async function createContract(form: FormData) {
   if (contractType !== "prime" && contractType !== "subcontract") {
     throw new Error("Contract type must be prime or subcontract.");
   }
+  await requireProject(projectId);
   const contractId = id();
   await sql(
     `insert into contracts (id, project_id, number, description, contract_type, status, company)
@@ -287,9 +355,15 @@ export async function createContract(form: FormData) {
 }
 
 export async function saveContract(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const contractId = text(form, "contractId");
+  await requireOwned(
+    projectId,
+    "select id from contracts where id = $1 and project_id = $2",
+    [contractId, projectId],
+    "Contract not found.",
+  );
   await sql(
     `update contracts set description = $1, status = $2, company = $3
      where id = $4 and project_id = $5`,
@@ -300,7 +374,7 @@ export async function saveContract(form: FormData) {
 }
 
 export async function addSovLine(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const contractId = text(form, "contractId");
   const description = text(form, "description");
@@ -316,6 +390,14 @@ export async function addSovLine(form: FormData) {
   const budgetCodeId = text(form, "budgetCodeId") || null;
   if (contracts[0].contract_type === "subcontract" && !budgetCodeId) {
     throw new Error("A subcontract schedule-of-values line needs a budget code.");
+  }
+  if (budgetCodeId) {
+    await requireOwned(
+      projectId,
+      "select id from budget_codes where id = $1 and project_id = $2",
+      [budgetCodeId, projectId],
+      "Budget code not found.",
+    );
   }
   await sql(
     `insert into sov_lines
@@ -338,13 +420,30 @@ export async function addSovLine(form: FormData) {
 }
 
 export async function saveSovLine(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const contractId = text(form, "contractId");
   const lineId = text(form, "lineId");
   const quantity = num(form, "quantity");
   const unitPrice = num(form, "unitPrice");
   const scheduled = text(form, "scheduledValue") === "" ? quantity * unitPrice : num(form, "scheduledValue");
+  await requireOwned(
+    projectId,
+    `select s.id from sov_lines s
+     join contracts c on c.id = s.contract_id
+     where s.id = $1 and c.id = $2 and c.project_id = $3`,
+    [lineId, contractId, projectId],
+    "Schedule line not found.",
+  );
+  const budgetCodeId = text(form, "budgetCodeId") || null;
+  if (budgetCodeId) {
+    await requireOwned(
+      projectId,
+      "select id from budget_codes where id = $1 and project_id = $2",
+      [budgetCodeId, projectId],
+      "Budget code not found.",
+    );
+  }
   await sql(
     `update sov_lines set
       item_no = $1, description = $2, quantity = $3, unit = $4, unit_price = $5,
@@ -357,7 +456,7 @@ export async function saveSovLine(form: FormData) {
       text(form, "unit"),
       unitPrice,
       scheduled,
-      text(form, "budgetCodeId") || null,
+      budgetCodeId,
       lineId,
       contractId,
     ],
@@ -367,7 +466,7 @@ export async function saveSovLine(form: FormData) {
 }
 
 export async function setPrimeLinks(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const contractId = text(form, "contractId");
   const primeLineId = text(form, "primeLineId");
@@ -398,12 +497,13 @@ export async function setPrimeLinks(form: FormData) {
 }
 
 export async function createChangeOrder(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const kind = text(form, "kind");
   if (!isChangeKind(kind)) throw new Error("Unknown change order type.");
   const description = text(form, "description");
   if (!description) throw new Error("Description is required.");
+  await requireProject(projectId);
   const changeId = id();
   const existing = await sql<{ number: string }>(
     "select number from change_orders where project_id = $1 and kind = $2",
@@ -419,6 +519,32 @@ export async function createChangeOrder(form: FormData) {
   if ((kind === "sco" || kind === "prime" || kind === "cor") && !contractId) {
     throw new Error("This change order needs a contract.");
   }
+  if (contractId) {
+    await requireOwned(
+      projectId,
+      "select id from contracts where id = $1 and project_id = $2",
+      [contractId, projectId],
+      "Contract not found.",
+    );
+  }
+  const budgetCodeId = text(form, "budgetCodeId") || null;
+  if (budgetCodeId) {
+    await requireOwned(
+      projectId,
+      "select id from budget_codes where id = $1 and project_id = $2",
+      [budgetCodeId, projectId],
+      "Budget code not found.",
+    );
+  }
+  const sourcePcoId = kind === "pco" ? null : text(form, "sourcePcoId") || null;
+  if (sourcePcoId) {
+    await requireOwned(
+      projectId,
+      "select id from change_orders where id = $1 and project_id = $2 and kind = 'pco'",
+      [sourcePcoId, projectId],
+      "Potential change order not found.",
+    );
+  }
   await sql(
     `insert into change_orders
       (id, project_id, kind, number, description, status, amount, budget_code_id, contract_id, source_pco_id, due_date)
@@ -431,9 +557,9 @@ export async function createChangeOrder(form: FormData) {
       description,
       text(form, "status") || "Draft",
       num(form, "amount"),
-      text(form, "budgetCodeId") || null,
+      budgetCodeId,
       contractId,
-      kind === "pco" ? null : text(form, "sourcePcoId") || null,
+      sourcePcoId,
       text(form, "dueDate") || null,
     ],
   );
@@ -442,10 +568,43 @@ export async function createChangeOrder(form: FormData) {
 }
 
 export async function saveChangeOrder(form: FormData) {
-  await requireViewer();
+  await requireEditor();
   const projectId = text(form, "projectId");
   const changeId = text(form, "changeId");
   const kind = text(form, "kind");
+  await requireOwned(
+    projectId,
+    "select id from change_orders where id = $1 and project_id = $2 and kind = $3",
+    [changeId, projectId, kind],
+    "Change order not found.",
+  );
+  const contractId = text(form, "contractId") || null;
+  if (contractId) {
+    await requireOwned(
+      projectId,
+      "select id from contracts where id = $1 and project_id = $2",
+      [contractId, projectId],
+      "Contract not found.",
+    );
+  }
+  const budgetCodeId = text(form, "budgetCodeId") || null;
+  if (budgetCodeId) {
+    await requireOwned(
+      projectId,
+      "select id from budget_codes where id = $1 and project_id = $2",
+      [budgetCodeId, projectId],
+      "Budget code not found.",
+    );
+  }
+  const sourcePcoId = kind === "pco" ? null : text(form, "sourcePcoId") || null;
+  if (sourcePcoId) {
+    await requireOwned(
+      projectId,
+      "select id from change_orders where id = $1 and project_id = $2 and kind = 'pco'",
+      [sourcePcoId, projectId],
+      "Potential change order not found.",
+    );
+  }
   await sql(
     `update change_orders set
       description = $1, status = $2, amount = $3, budget_code_id = $4,
@@ -455,9 +614,9 @@ export async function saveChangeOrder(form: FormData) {
       text(form, "description"),
       text(form, "status"),
       num(form, "amount"),
-      text(form, "budgetCodeId") || null,
-      text(form, "contractId") || null,
-      kind === "pco" ? null : text(form, "sourcePcoId") || null,
+      budgetCodeId,
+      contractId,
+      sourcePcoId,
       text(form, "dueDate") || null,
       changeId,
       projectId,

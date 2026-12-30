@@ -3,7 +3,7 @@ import { Ubuntu } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { currentViewer, viewerLabel } from "@/lib/viewer";
+import { canEdit, currentViewer, viewerLabel } from "@/lib/viewer";
 import "./globals.css";
 
 const ubuntu = Ubuntu({
@@ -22,7 +22,8 @@ export const metadata: Metadata = {
 
 async function ViewerName() {
   const viewer = await currentViewer();
-  return <span className="topbar-meta">{viewer ? viewerLabel(viewer) : "Signed out"}</span>;
+  if (canEdit(viewer) && viewer) return <span className="topbar-meta">{viewerLabel(viewer)}</span>;
+  return <span className="topbar-meta">View only</span>;
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

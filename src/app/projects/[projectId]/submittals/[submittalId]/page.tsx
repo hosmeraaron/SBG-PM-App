@@ -1,17 +1,16 @@
 import { notFound } from "next/navigation";
-import { SignedOut } from "@/components/signed-out";
+import { ViewOnlyNote } from "@/components/view-only";
 import { addSubmittalDocument, saveSubmittal } from "@/lib/actions";
 import { getSubmittal } from "@/lib/data";
 import { SUBMITTAL_STATUSES } from "@/lib/status";
-import { currentViewer } from "@/lib/viewer";
+import { editorState } from "@/lib/viewer";
 
 export default async function SubmittalPage({
   params,
 }: {
   params: Promise<{ projectId: string; submittalId: string }>;
 }) {
-  const viewer = await currentViewer();
-  if (!viewer) return <SignedOut />;
+  const { canEdit } = await editorState();
   const { projectId, submittalId } = await params;
   const data = await getSubmittal(projectId, submittalId);
   if (!data) notFound();
@@ -25,7 +24,9 @@ export default async function SubmittalPage({
         </h1>
         <p className="lede">{submittal.subject}</p>
       </div>
+      {canEdit ? null : <ViewOnlyNote />}
       <form action={saveSubmittal} className="card fields">
+        <fieldset className="edit-fields" disabled={!canEdit}>
         <input type="hidden" name="projectId" value={projectId} />
         <input type="hidden" name="submittalId" value={submittalId} />
         <label className="wide">
@@ -52,9 +53,12 @@ export default async function SubmittalPage({
           Due date
           <input type="date" name="dueDate" defaultValue={submittal.due_date} />
         </label>
+        {canEdit ? (
         <div className="row-actions">
           <button type="submit">Save submittal</button>
         </div>
+        ) : null}
+        </fieldset>
       </form>
       <section className="card">
         <h2>Review documents</h2>
@@ -74,6 +78,7 @@ export default async function SubmittalPage({
             ))}
           </tbody>
         </table>
+        {canEdit ? (
         <form action={addSubmittalDocument} className="fields" style={{ marginTop: 12 }}>
           <input type="hidden" name="projectId" value={projectId} />
           <input type="hidden" name="submittalId" value={submittalId} />
@@ -89,6 +94,7 @@ export default async function SubmittalPage({
             <button type="submit">Add document</button>
           </div>
         </form>
+        ) : null}
       </section>
     </div>
   );

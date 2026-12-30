@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-The dev server uses a local database and loads sample jobs. There is no separate login screen. A published private or team app uses the platform sign-in.
+The dev server uses a local database and loads sample jobs. There is no separate login screen. A published private or team app uses the platform sign-in. Anyone who can open the app can view the jobs. Only the signed-in owner can create, edit, or delete records.
 
 ## What is included
 

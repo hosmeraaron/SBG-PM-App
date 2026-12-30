@@ -1,18 +1,17 @@
 import { notFound } from "next/navigation";
-import { SignedOut } from "@/components/signed-out";
+import { ViewOnlyNote } from "@/components/view-only";
 import { addEquipment, addLabor, saveDailyReport } from "@/lib/actions";
 import { getDailyReport } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { DAILY_STATUSES } from "@/lib/status";
-import { currentViewer } from "@/lib/viewer";
+import { editorState } from "@/lib/viewer";
 
 export default async function DailyReportPage({
   params,
 }: {
   params: Promise<{ projectId: string; reportId: string }>;
 }) {
-  const viewer = await currentViewer();
-  if (!viewer) return <SignedOut />;
+  const { canEdit } = await editorState();
   const { projectId, reportId } = await params;
   const data = await getDailyReport(projectId, reportId);
   if (!data) notFound();
@@ -24,7 +23,9 @@ export default async function DailyReportPage({
         <h1>Daily report</h1>
         <p className="lede">{formatDate(report.report_date)}</p>
       </div>
+      {canEdit ? null : <ViewOnlyNote />}
       <form action={saveDailyReport} className="card fields">
+        <fieldset className="edit-fields" disabled={!canEdit}>
         <input type="hidden" name="projectId" value={projectId} />
         <input type="hidden" name="reportId" value={reportId} />
         <label>
@@ -63,9 +64,12 @@ export default async function DailyReportPage({
           Notes
           <textarea name="notes" defaultValue={report.notes} />
         </label>
+        {canEdit ? (
         <div className="row-actions">
           <button type="submit">Save report</button>
         </div>
+        ) : null}
+        </fieldset>
       </form>
 
       <section className="card">
@@ -90,6 +94,7 @@ export default async function DailyReportPage({
             ))}
           </tbody>
         </table>
+        {canEdit ? (
         <form action={addLabor} className="fields" style={{ marginTop: 12 }}>
           <input type="hidden" name="projectId" value={projectId} />
           <input type="hidden" name="reportId" value={reportId} />
@@ -113,6 +118,7 @@ export default async function DailyReportPage({
             <button type="submit">Add labor</button>
           </div>
         </form>
+        ) : null}
       </section>
 
       <section className="card">
@@ -135,6 +141,7 @@ export default async function DailyReportPage({
             ))}
           </tbody>
         </table>
+        {canEdit ? (
         <form action={addEquipment} className="fields" style={{ marginTop: 12 }}>
           <input type="hidden" name="projectId" value={projectId} />
           <input type="hidden" name="reportId" value={reportId} />
@@ -154,6 +161,7 @@ export default async function DailyReportPage({
             <button type="submit">Add equipment</button>
           </div>
         </form>
+        ) : null}
       </section>
     </div>
   );

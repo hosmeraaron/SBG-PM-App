@@ -1,15 +1,14 @@
 import Link from "next/link";
 import { Badge } from "@/components/badge";
-import { SignedOut } from "@/components/signed-out";
+import { ViewOnlyNote } from "@/components/view-only";
 import { createSubmittal } from "@/lib/actions";
 import { listSubmittals } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { SUBMITTAL_STATUSES } from "@/lib/status";
-import { currentViewer } from "@/lib/viewer";
+import { editorState } from "@/lib/viewer";
 
 export default async function SubmittalsPage({ params }: { params: Promise<{ projectId: string }> }) {
-  const viewer = await currentViewer();
-  if (!viewer) return <SignedOut />;
+  const { canEdit } = await editorState();
   const { projectId } = await params;
   const submittals = await listSubmittals(projectId);
 
@@ -50,6 +49,7 @@ export default async function SubmittalsPage({ params }: { params: Promise<{ pro
           </tbody>
         </table>
       </section>
+      {canEdit ? (
       <section className="card">
         <h2>New submittal</h2>
         <form action={createSubmittal} className="fields">
@@ -83,6 +83,9 @@ export default async function SubmittalsPage({ params }: { params: Promise<{ pro
           </div>
         </form>
       </section>
+      ) : (
+        <ViewOnlyNote />
+      )}
     </div>
   );
 }

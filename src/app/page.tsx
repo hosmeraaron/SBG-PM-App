@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { Badge } from "@/components/badge";
-import { SignedOut } from "@/components/signed-out";
+import { ViewOnlyNote } from "@/components/view-only";
 import { createProject } from "@/lib/actions";
 import { listProjects } from "@/lib/data";
 import { PROJECT_STATUSES } from "@/lib/status";
-import { currentViewer } from "@/lib/viewer";
+import { editorState } from "@/lib/viewer";
 
 export default async function ProjectsPage() {
-  const viewer = await currentViewer();
-  if (!viewer) return <SignedOut />;
+  const { canEdit } = await editorState();
   const projects = await listProjects();
 
   return (
@@ -55,6 +54,7 @@ export default async function ProjectsPage() {
           </tbody>
         </table>
       </section>
+      {canEdit ? (
       <section className="card">
         <h2>Add project</h2>
         <form action={createProject} className="fields">
@@ -83,6 +83,9 @@ export default async function ProjectsPage() {
           </div>
         </form>
       </section>
+      ) : (
+        <ViewOnlyNote />
+      )}
     </main>
   );
 }

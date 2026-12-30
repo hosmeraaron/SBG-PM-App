@@ -1,15 +1,14 @@
 import Link from "next/link";
 import { Badge } from "@/components/badge";
-import { SignedOut } from "@/components/signed-out";
+import { ViewOnlyNote } from "@/components/view-only";
 import { createContract } from "@/lib/actions";
 import { listContracts } from "@/lib/data";
 import { money } from "@/lib/format";
 import { CONTRACT_STATUSES } from "@/lib/status";
-import { currentViewer } from "@/lib/viewer";
+import { editorState } from "@/lib/viewer";
 
 export default async function ContractsPage({ params }: { params: Promise<{ projectId: string }> }) {
-  const viewer = await currentViewer();
-  if (!viewer) return <SignedOut />;
+  const { canEdit } = await editorState();
   const { projectId } = await params;
   const contracts = await listContracts(projectId);
 
@@ -49,6 +48,7 @@ export default async function ContractsPage({ params }: { params: Promise<{ proj
           </tbody>
         </table>
       </section>
+      {canEdit ? (
       <section className="card">
         <h2>New contract</h2>
         <form action={createContract} className="fields">
@@ -85,6 +85,9 @@ export default async function ContractsPage({ params }: { params: Promise<{ proj
           </div>
         </form>
       </section>
+      ) : (
+        <ViewOnlyNote />
+      )}
     </div>
   );
 }

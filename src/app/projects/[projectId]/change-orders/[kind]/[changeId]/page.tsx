@@ -1,18 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SignedOut } from "@/components/signed-out";
+import { ViewOnlyNote } from "@/components/view-only";
 import { saveChangeOrder } from "@/lib/actions";
 import { getChangeOrder, listBudgetCodes, listChangeOrders, listContracts } from "@/lib/data";
 import { CHANGE_STATUSES, changeMeta, isChangeKind } from "@/lib/status";
-import { currentViewer } from "@/lib/viewer";
+import { editorState } from "@/lib/viewer";
 
 export default async function ChangeOrderPage({
   params,
 }: {
   params: Promise<{ projectId: string; kind: string; changeId: string }>;
 }) {
-  const viewer = await currentViewer();
-  if (!viewer) return <SignedOut />;
+  const { canEdit } = await editorState();
   const { projectId, kind, changeId } = await params;
   if (!isChangeKind(kind)) notFound();
   const [change, codes, contracts, pcos] = await Promise.all([
@@ -36,7 +35,9 @@ export default async function ChangeOrderPage({
         <h1>{change.number}</h1>
         <p className="lede">{meta.short}</p>
       </div>
+      {canEdit ? null : <ViewOnlyNote />}
       <form action={saveChangeOrder} className="card fields">
+        <fieldset className="edit-fields" disabled={!canEdit}>
         <input type="hidden" name="projectId" value={projectId} />
         <input type="hidden" name="changeId" value={changeId} />
         <input type="hidden" name="kind" value={kind} />
@@ -97,9 +98,12 @@ export default async function ChangeOrderPage({
             </label>
           </>
         ) : null}
+        {canEdit ? (
         <div className="row-actions">
           <button type="submit">Save</button>
         </div>
+        ) : null}
+        </fieldset>
       </form>
       <p>
         <Link href={`/projects/${projectId}/change-orders?kind=${kind}`}>Back to {meta.label.toLowerCase()}</Link>
